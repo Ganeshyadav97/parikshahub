@@ -1,0 +1,14 @@
+{
+  "name": "@parikshahub/candidate-event-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/consumer.ts",
+    "build": "tsc",
+    "start": "node dist/consumer.js"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.8"
+  }
+}

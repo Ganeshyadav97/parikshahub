@@ -11,6 +11,17 @@
     "resolveJsonModule": true,
     "declaration": true,
     "sourceMap": true,
-    "outDir": "dist"
-  }
+    "outDir": "dist",
+    "noEmitOnError": true
+  },
+  "include": [
+    "services/**/*.ts",
+    "workers/**/*.ts",
+    "packages/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
 }
+npx tsc --noEmit
