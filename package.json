@@ -1,0 +1,21 @@
+
+{
+  "name": "parikshahub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Distributed examination management platform",
+  "workspaces": [
+    "services/*",
+    "workers/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "tsx": "^4.20.0"
+  }
+}
