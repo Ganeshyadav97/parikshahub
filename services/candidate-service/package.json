@@ -5,7 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server.ts",
+    "prebuild": "npm run db:generate",
     "build": "tsc",
+    "test": "npm run build && node --test dist/config/jwt.test.js",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "admin:create": "tsx scripts/create-admin.ts",
     "start": "node dist/server.js"
   },
   "devDependencies": {

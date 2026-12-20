@@ -1,6 +1,7 @@
 
 generator client {
   provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/payment-client"
 }
 
 datasource db {
@@ -13,6 +14,11 @@ enum PaymentStatus {
   SUCCESS
   FAILED
   REFUNDED
+}
+enum FeeWaiverStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 model Payment {
@@ -47,4 +53,44 @@ model PaymentCallback {
 
   @@index([paymentId])
   @@map("payment_callbacks")
+}
+model FeeWaiver {
+  id            String          @id @default(uuid())
+  candidateId   String
+  applicationId String          @unique
+  status        FeeWaiverStatus @default(PENDING)
+  reason        String?
+  reviewedAt    DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@index([candidateId])
+  @@index([status])
+  @@map("fee_waivers")
+}
+
+model Refund {
+  id             String   @id @default(uuid())
+  paymentId      String
+  amount         Int
+  idempotencyKey String   @unique
+  status         String
+  providerRefundId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([paymentId])
+  @@map("refunds")
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid())
+  eventType   String
+  routingKey  String
+  payload     Json
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([publishedAt])
+  @@map("payment_outbox")
 }

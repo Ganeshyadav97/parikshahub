@@ -6,7 +6,8 @@
   "workspaces": [
     "services/*",
     "workers/*",
-    "packages/*"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
@@ -14,13 +15,16 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "typescript": "^5.9.0",
-    "tsx": "^4.20.0"
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
   },
   "allowScripts": {
     "@prisma/client@6.19.3": true,
     "@prisma/engines@6.19.3": true,
     "prisma@6.19.3": true,
     "esbuild@0.28.2": true
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3"
   }
 }

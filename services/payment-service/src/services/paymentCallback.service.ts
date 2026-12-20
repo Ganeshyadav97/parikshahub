@@ -38,8 +38,9 @@ export const processPaymentCallback = async (
         throw new Error("INVALID_WEBHOOK_SIGNATURE");
     }
 
-    // 2. Process callback atomically
-    return prisma.$transaction(async (tx) => {
+    try {
+        // 2. Process callback atomically
+        return await prisma.$transaction(async (tx) => {
 
         // 3. Detect duplicate event
         const existingEvent = await tx.paymentCallback.findUnique({
@@ -110,9 +111,51 @@ export const processPaymentCallback = async (
             }
         });
 
+        await tx.outboxEvent.create({
+            data: {
+                eventType: data.eventType === "payment.success"
+                    ? "payment.succeeded"
+                    : "payment.failed",
+                routingKey: data.eventType === "payment.success"
+                    ? "payment.succeeded"
+                    : "payment.failed",
+                payload: {
+                    paymentId: payment.id,
+                    applicationId: payment.applicationId,
+                    candidateId: payment.candidateId,
+                    amount: payment.amount,
+                    status: updatedPayment.status
+                }
+            }
+        });
+
         return {
             duplicate: false,
             payment: updatedPayment
         };
-    });
+        });
+    } catch (error) {
+        if (!(error instanceof Error && "code" in error && error.code === "P2002")) {
+            throw error;
+        }
+
+        const existingEvent = await prisma.paymentCallback.findUnique({
+            where: { providerEventId: data.providerEventId }
+        });
+        if (existingEvent) {
+            return {
+                duplicate: true,
+                paymentId: existingEvent.paymentId
+            };
+        }
+
+        const paymentUsingProviderId = await prisma.payment.findUnique({
+            where: { providerPaymentId: data.providerPaymentId },
+            select: { providerOrderId: true }
+        });
+        if (paymentUsingProviderId?.providerOrderId !== data.providerOrderId) {
+            throw new Error("PROVIDER_PAYMENT_ID_CONFLICT");
+        }
+        throw error;
+    }
 };

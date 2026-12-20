@@ -1,5 +1,10 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 import amqp from "amqplib";
+
+dotenv.config({
+    path: fileURLToPath(new URL("../../../services/candidate-service/.env", import.meta.url))
+});
 
 const RABBITMQ_URL =
     process.env.RABBITMQ_URL ||

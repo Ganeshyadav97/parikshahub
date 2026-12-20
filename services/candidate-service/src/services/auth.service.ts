@@ -35,3 +35,28 @@ export const loginCandidate = async (data: LoginCandidateInput) => {
 
     return candidateData;
 };
+
+export const loginAdmin = async (data: LoginCandidateInput) => {
+    const email = data.email.trim().toLowerCase();
+    const admin = await prisma.adminAccount.findUnique({ where: { email } });
+    if (!admin || !admin.isActive) {
+        throw new Error("INVALID_ADMIN_CREDENTIALS");
+    }
+
+    const isPasswordValid = await bcrypt.compare(data.password, admin.passwordHash);
+    if (!isPasswordValid) {
+        throw new Error("INVALID_ADMIN_CREDENTIALS");
+    }
+
+    const updatedAdmin = await prisma.adminAccount.update({
+        where: { id: admin.id },
+        data: { lastLoginAt: new Date() },
+        select: {
+            id: true,
+            fullName: true,
+            email: true,
+            lastLoginAt: true
+        }
+    });
+    return updatedAdmin;
+};

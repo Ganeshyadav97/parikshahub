@@ -1,0 +1,170 @@
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/allocation-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AllocationStatus {
+  PENDING
+  ALLOCATED
+  UNALLOCATED
+  INELIGIBLE
+}
+
+model Application {
+  id                String           @id @default(uuid())
+  candidateId       String           @unique
+  applicationNumber String           @unique
+  examShiftId       String
+  submittedAt       DateTime         @default(now())
+  needsGroundFloor  Boolean          @default(false)
+  needsScribe       Boolean          @default(false)
+  status            AllocationStatus @default(PENDING)
+
+  examShift   ExamShift          @relation(fields: [examShiftId], references: [id])
+  preferences DistrictPreference[]
+  assignment  SeatAssignment?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, submittedAt])
+  @@index([examShiftId])
+  @@map("applications")
+}
+
+model DistrictPreference {
+  id             String @id @default(uuid())
+  applicationId  String
+  districtCode   String
+  preferenceRank Int
+
+  application Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, preferenceRank])
+  @@unique([applicationId, districtCode])
+  @@map("district_preferences")
+}
+
+model Centre {
+  id           String @id @default(uuid())
+  centreCode   String @unique
+  name         String
+  districtCode String
+  address      String @default("")
+
+  seats Seat[]
+
+  @@index([districtCode])
+  @@map("centres")
+}
+
+model ExamShift {
+  id        String   @id @default(uuid())
+  shiftCode String   @unique
+  examDate  DateTime
+  startTime String
+  endTime   String
+
+  seats        Seat[]
+  applications Application[]
+
+  @@map("exam_shifts")
+}
+
+model Seat {
+  id                String  @id @default(uuid())
+  centreId          String
+  shiftId           String
+  seatNumber        String
+  groundFloorAccess Boolean @default(false)
+  scribeSupported   Boolean @default(false)
+
+  centre Centre    @relation(fields: [centreId], references: [id])
+  shift  ExamShift @relation(fields: [shiftId], references: [id])
+
+  assignment SeatAssignment?
+
+  @@unique([centreId, shiftId, seatNumber])
+  @@index([centreId, shiftId])
+  @@map("seats")
+}
+
+model SeatAssignment {
+  id             String   @id @default(uuid())
+  applicationId  String   @unique
+  candidateId    String   @unique
+  seatId         String   @unique
+  preferenceRank Int
+  assignedAt     DateTime @default(now())
+
+  application Application @relation(fields: [applicationId], references: [id])
+  seat        Seat        @relation(fields: [seatId], references: [id])
+
+  @@map("seat_assignments")
+}
+enum EligibilityStatus {
+  PENDING
+  PAID
+  WAIVED
+  INELIGIBLE
+}
+
+model PaymentEligibility {
+  id            String           @id @default(uuid())
+  applicationId String           @unique
+  candidateId   String
+  status        EligibilityStatus @default(PENDING)
+  updatedAt     DateTime         @updatedAt
+
+  @@index([candidateId])
+  @@index([status])
+  @@map("payment_eligibility")
+}
+
+model AllocationEvent {
+  id            String   @id @default(uuid())
+  eventId       String   @unique
+  eventType     String
+  applicationId String
+  eventAt       DateTime
+  processedAt   DateTime @default(now())
+
+  @@index([applicationId])
+  @@map("allocation_events")
+}
+
+model AllocationAudit {
+  id             String   @id @default(uuid())
+  applicationId  String
+  candidateId    String
+  action         String
+  seatId         String?
+  centreId       String?
+  preferenceRank Int?
+  reason         String?
+  createdAt      DateTime @default(now())
+
+  @@index([applicationId, createdAt])
+  @@map("allocation_audits")
+}
+
+model AllocationOutboxEvent {
+  id          String   @id @default(uuid())
+  eventId     String   @unique
+  eventType   String
+  payload     Json     @db.JsonB
+  occurredAt  DateTime @default(now())
+  publishedAt DateTime?
+  attempts    Int      @default(0)
+  lastError   String?
+  createdAt   DateTime @default(now())
+
+  @@index([publishedAt, createdAt])
+  @@map("allocation_outbox_events")
+}

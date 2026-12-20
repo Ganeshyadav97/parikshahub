@@ -50,6 +50,22 @@ services:
     volumes:
       - minio_data:/data
 
+  silo-bucket-init:
+    image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z
+    container_name: parikshahub-silo-bucket-init
+    depends_on:
+      - minio
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      until mc alias set silo http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD"; do
+        sleep 2
+      done
+      mc mb --ignore-existing silo/parikshahub
+    environment:
+      MINIO_ROOT_USER: pariksha
+      MINIO_ROOT_PASSWORD: pariksha_dev_password
+    restart: "no"
+
 volumes:
   postgres_data:
   minio_data:

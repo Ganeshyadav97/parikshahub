@@ -1,0 +1,135 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/evaluation-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ScanBatchStatus {
+  REGISTERED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum AnswerSheetStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model ScanBatch {
+  id                 String          @id @default(uuid())
+  examId             String
+  shiftId            String?
+  externalBatchId    String
+  idempotencyKey     String          @unique
+  answerKeyId        String
+  expectedSheetCount Int
+  status             ScanBatchStatus @default(REGISTERED)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  answerKey   AnswerKey      @relation(fields: [answerKeyId], references: [id])
+  answerSheets AnswerSheet[]
+  results     EvaluationResult[]
+
+  @@unique([examId, externalBatchId])
+  @@index([status, createdAt])
+  @@map("scan_batches")
+}
+
+model AnswerSheet {
+  id             String            @id @default(uuid())
+  batchId        String
+  externalSheetId String
+  idempotencyKey String            @unique
+  candidateId    String
+  applicationId  String
+  dateOfBirth    DateTime?         @db.Date
+  imageObjectKey String
+  imageSha256    String
+  imageMimeType  String
+  responses      Json              @db.JsonB
+  status         AnswerSheetStatus @default(PENDING)
+  enqueuedAt     DateTime?
+  failureReason  String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  batch  ScanBatch         @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  result EvaluationResult?
+
+  @@unique([batchId, externalSheetId])
+  @@index([batchId, status])
+  @@map("answer_sheets")
+}
+
+model AnswerKey {
+  id        String   @id @default(uuid())
+  examId    String
+  version   Int
+  createdAt DateTime @default(now())
+
+  questions AnswerKeyQuestion[]
+  batches   ScanBatch[]
+
+  @@unique([examId, version])
+  @@map("answer_keys")
+}
+
+model AnswerKeyQuestion {
+  id               String   @id @default(uuid())
+  answerKeyId      String
+  questionNumber   String
+  acceptedAnswers  String[]
+  isDropped        Boolean  @default(false)
+
+  answerKey AnswerKey @relation(fields: [answerKeyId], references: [id], onDelete: Cascade)
+
+  @@unique([answerKeyId, questionNumber])
+  @@map("answer_key_questions")
+}
+
+model EvaluationResult {
+  id                    String   @id @default(uuid())
+  answerSheetId         String   @unique
+  scanBatchId           String
+  candidateId           String
+  applicationId         String
+  answerKeyVersion      Int
+  rawMarks              Float
+  wrongAnswerCount      Int
+  correctAnswerCount    Int
+  blankAnswerCount      Int
+  droppedQuestionCount  Int
+  answerBreakdown       Json     @db.JsonB
+  eventId               String   @unique
+  evaluatedAt           DateTime @default(now())
+  createdAt             DateTime @default(now())
+
+  answerSheet AnswerSheet @relation(fields: [answerSheetId], references: [id], onDelete: Cascade)
+  scanBatch   ScanBatch    @relation(fields: [scanBatchId], references: [id], onDelete: Cascade)
+
+  @@index([candidateId, evaluatedAt])
+  @@index([scanBatchId])
+  @@map("evaluation_results")
+}
+
+model EvaluationOutboxEvent {
+  id          String   @id @default(uuid())
+  eventId     String   @unique
+  eventType   String
+  payload     Json     @db.JsonB
+  createdAt   DateTime @default(now())
+  publishedAt DateTime?
+  attempts    Int      @default(0)
+  lastError   String?
+
+  @@index([publishedAt, createdAt])
+  @@map("evaluation_outbox_events")
+}

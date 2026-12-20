@@ -2,11 +2,10 @@
 import { z } from "zod";
 
 export const createPaymentSchema = z.object({
-    candidateId: z.string().uuid(),
     applicationId: z.string().uuid(),
     amount: z.number().int().positive(),
     idempotencyKey: z.string().min(10).max(100)
-});
+}).strict();
 
 export type CreatePaymentInput = z.infer<
     typeof createPaymentSchema

@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/result-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ResultPublicationStatus {
+  SCHEDULED
+  PUBLISHED
+}
+
+model NormalisationVersion {
+  id                       String   @id @default(uuid())
+  examId                   String
+  version                  Int
+  publicationAt            DateTime
+  overallMean              Float
+  overallStandardDeviation Float
+  expectedResultCount      Int
+  createdAt                DateTime @default(now())
+
+  shifts     ShiftNormalisation[]
+  publication ResultPublication?
+
+  @@unique([examId, version])
+  @@map("normalisation_versions")
+}
+
+model ShiftNormalisation {
+  id                       String  @id @default(uuid())
+  normalisationVersionId   String
+  shiftId                  String
+  shiftMean                Float
+  shiftStandardDeviation   Float
+
+  normalisationVersion NormalisationVersion @relation(fields: [normalisationVersionId], references: [id], onDelete: Cascade)
+
+  @@unique([normalisationVersionId, shiftId])
+  @@map("shift_normalisations")
+}
+
+model EvaluationInput {
+  id                 String   @id @default(uuid())
+  eventId            String   @unique
+  evaluationId       String   @unique
+  examId             String
+  shiftId            String
+  applicationId      String
+  candidateId        String
+  dateOfBirth        DateTime @db.Date
+  rawMarks           Float
+  wrongAnswerCount   Int
+  answerKeyVersion   Int
+  evaluatedAt        DateTime
+  receivedAt         DateTime @default(now())
+
+  revisions ResultRevision[]
+  snapshots ResultSnapshot[]
+
+  @@index([examId, applicationId, receivedAt])
+  @@map("evaluation_inputs")
+}
+
+model ResultRevision {
+  id               String   @id @default(uuid())
+  examId           String
+  applicationId    String
+  evaluationInputId String  @unique
+  reason           String
+  createdAt        DateTime @default(now())
+
+  evaluationInput EvaluationInput @relation(fields: [evaluationInputId], references: [id], onDelete: Restrict)
+  snapshots       ResultSnapshot[]
+
+  @@index([examId, applicationId, createdAt])
+  @@map("result_revisions")
+}
+
+model ResultPublication {
+  id                       String                 @id @default(uuid())
+  normalisationVersionId   String                 @unique
+  status                   ResultPublicationStatus @default(SCHEDULED)
+  createdAt                DateTime               @default(now())
+  publishedAt              DateTime?
+
+  normalisationVersion NormalisationVersion @relation(fields: [normalisationVersionId], references: [id], onDelete: Restrict)
+  snapshots             ResultSnapshot[]
+
+  @@map("result_publications")
+}
+
+model ResultSnapshot {
+  id                    String   @id @default(uuid())
+  publicationId         String
+  applicationId         String
+  candidateId           String
+  evaluationInputId     String
+  revisionId            String?
+  rawMarks              Float
+  wrongAnswerCount      Int
+  dateOfBirth           DateTime @db.Date
+  normalisedMarks       Float
+  meritRank             Int
+  answerKeyVersion      Int
+  normalisationVersion  Int
+  revisionReason        String?
+  createdAt             DateTime @default(now())
+
+  publication    ResultPublication @relation(fields: [publicationId], references: [id], onDelete: Restrict)
+  evaluationInput EvaluationInput @relation(fields: [evaluationInputId], references: [id], onDelete: Restrict)
+  revision       ResultRevision?  @relation(fields: [revisionId], references: [id], onDelete: Restrict)
+
+  @@unique([publicationId, applicationId])
+  @@index([applicationId, createdAt])
+  @@map("result_snapshots")
+}
+
+model ResultOutboxEvent {
+  id          String   @id @default(uuid())
+  eventId     String   @unique
+  eventType   String
+  payload     Json     @db.JsonB
+  createdAt   DateTime @default(now())
+  publishedAt DateTime?
+  attempts    Int      @default(0)
+  lastError   String?
+
+  @@index([publishedAt, createdAt])
+  @@map("result_outbox_events")
+}

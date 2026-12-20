@@ -1,0 +1,77 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/admit-card-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdmitCardStatus {
+  PROCESSING
+  READY
+  REVOKED
+}
+
+model AdmitCard {
+  id                    String          @id @default(uuid())
+  eventId               String          @unique
+  applicationId         String
+  candidateId           String
+  revision              Int
+  status                AdmitCardStatus @default(PROCESSING)
+  objectKey             String?
+  verificationTokenHash String?         @unique
+  applicationNumber     String
+  assignedAt            DateTime
+  examDate              DateTime        @db.Date
+  shiftCode             String
+  startTime             String
+  endTime               String
+  centreName            String
+  centreAddress         String
+  seatNumber            String
+  generatedAt           DateTime?
+  revokedAt             DateTime?
+  revocationReason      String?
+  createdAt             DateTime        @default(now())
+  updatedAt             DateTime        @updatedAt
+
+  @@unique([applicationId, revision])
+  @@index([candidateId, status])
+  @@index([applicationId, revision])
+  @@map("admit_cards")
+}
+
+model CandidatePhoto {
+  candidateId String   @id
+  objectKey   String   @unique
+  contentType String
+  uploadedAt  DateTime @default(now())
+
+  @@map("candidate_photos")
+}
+
+model AllocationRevocation {
+  applicationId String   @id
+  eventId       String   @unique
+  occurredAt    DateTime
+  reason        String
+  createdAt     DateTime @default(now())
+
+  @@map("allocation_revocations")
+}
+
+model AdmitCardOutboxEvent {
+  id          String    @id @default(uuid())
+  eventId     String    @unique
+  eventType   String
+  routingKey  String
+  payload     Json
+  publishedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([publishedAt, createdAt])
+  @@map("admit_card_outbox_events")
+}

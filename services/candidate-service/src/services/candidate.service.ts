@@ -88,3 +88,30 @@ export const getCandidateProfile = async (candidateId: string) => {
 
     return candidate;
 };
+
+export const getAdmitCardCandidateProfile = async (candidateId: string) => {
+    const candidate = await prisma.candidate.findUnique({
+        where: { id: candidateId },
+        select: {
+            id: true,
+            fullName: true
+        }
+    });
+
+    if (!candidate) {
+        throw new Error("CANDIDATE_NOT_FOUND");
+    }
+
+    return candidate;
+};
+
+export const getNotificationCandidateProfiles = (candidateIds: string[]) =>
+    prisma.candidate.findMany({
+        where: { id: { in: candidateIds } },
+        select: {
+            id: true,
+            fullName: true,
+            email: true,
+            phone: true
+        }
+    });

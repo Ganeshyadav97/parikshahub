@@ -14,3 +14,20 @@ export const generateAccessToken = (candidateId: string) => {
         { expiresIn: JWT_EXPIRES_IN as jwt.SignOptions["expiresIn"] }
     );
 };
+
+export const generateAdminAccessToken = (adminId: string) => {
+    const secret = process.env.ADMIN_JWT_SECRET;
+    if (!secret) {
+        throw new Error("ADMIN_JWT_SECRET is not configured");
+    }
+    return jwt.sign(
+        { adminId, role: "ADMIN" },
+        secret,
+        {
+            algorithm: "HS256",
+            expiresIn: (process.env.ADMIN_JWT_EXPIRES_IN || "15m") as jwt.SignOptions["expiresIn"],
+            issuer: "parikshahub-candidate-service",
+            audience: "parikshahub-admin"
+        }
+    );
+};

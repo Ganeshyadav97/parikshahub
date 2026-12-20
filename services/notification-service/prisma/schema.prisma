@@ -1,0 +1,60 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/notification-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+}
+
+enum NotificationStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
+model Notification {
+  id                    String              @id @default(uuid())
+  candidateId           String
+  eventId               String
+  eventType             String
+  channel               NotificationChannel
+  recipient             String
+  subject               String
+  message               String
+  status                NotificationStatus  @default(PENDING)
+  attemptCount          Int                 @default(0)
+  lastError             String?
+  sentAt                DateTime?
+  providerReference     String?
+  queuedAt              DateTime?
+  deadLetterEnqueuedAt  DateTime?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@unique([eventId, candidateId, channel])
+  @@index([candidateId, createdAt])
+  @@index([candidateId, status, createdAt])
+  @@index([status, queuedAt, createdAt])
+  @@index([status, deadLetterEnqueuedAt])
+  @@map("notifications")
+}
+
+model NotificationEventReceipt {
+  id                 String   @id @default(uuid())
+  eventId            String   @unique
+  eventType          String
+  fingerprint        String
+  notificationCount  Int
+  receivedAt         DateTime @default(now())
+
+  @@index([eventType, receivedAt])
+  @@map("notification_event_receipts")
+}

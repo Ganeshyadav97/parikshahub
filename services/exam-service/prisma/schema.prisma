@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/exam-client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ExamStatus {
+  DRAFT
+  FINALIZED
+}
+
+model Exam {
+  id                 String          @id @default(uuid())
+  code               String          @unique
+  title              String
+  status             ExamStatus      @default(DRAFT)
+  finalizedAt        DateTime?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  shifts             ExamShift[]
+  questions          Question[]
+  answerKeyVersions AnswerKeyVersion[]
+
+  @@map("exams")
+}
+
+model ExamShift {
+  id        String   @id @default(uuid())
+  examId    String
+  shiftCode String
+  examDate  DateTime @db.Date
+  startTime String
+  endTime   String
+  createdAt DateTime @default(now())
+
+  exam       Exam                  @relation(fields: [examId], references: [id], onDelete: Cascade)
+  capacities CentreShiftCapacity[]
+
+  @@unique([examId, shiftCode])
+  @@index([examId, examDate])
+  @@map("exam_shifts")
+}
+
+model District {
+  code      String   @id
+  name      String
+  createdAt DateTime @default(now())
+  centres   Centre[]
+
+  @@map("districts")
+}
+
+model Centre {
+  id           String   @id @default(uuid())
+  centreCode   String   @unique
+  name         String
+  districtCode String
+  createdAt    DateTime @default(now())
+
+  district  District              @relation(fields: [districtCode], references: [code])
+  capacities CentreShiftCapacity[]
+
+  @@index([districtCode])
+  @@map("centres")
+}
+
+model CentreShiftCapacity {
+  id                 String @id @default(uuid())
+  centreId           String
+  shiftId            String
+  seatCapacity       Int
+  groundFloorSeats   Int    @default(0)
+  scribeSupportedSeats Int   @default(0)
+
+  centre Centre    @relation(fields: [centreId], references: [id], onDelete: Cascade)
+  shift  ExamShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@unique([centreId, shiftId])
+  @@index([shiftId])
+  @@map("centre_shift_capacities")
+}
+
+model Question {
+  id         String @id @default(uuid())
+  examId     String
+  questionCode String
+  prompt     String
+  marks      Int    @default(1)
+
+  exam              Exam               @relation(fields: [examId], references: [id], onDelete: Cascade)
+  answerKeyVersions AnswerKeyItem[]
+
+  @@unique([examId, questionCode])
+  @@map("questions")
+}
+
+model AnswerKeyVersion {
+  id        String   @id @default(uuid())
+  examId    String
+  version   Int
+  createdAt DateTime @default(now())
+
+  exam  Exam            @relation(fields: [examId], references: [id], onDelete: Cascade)
+  items AnswerKeyItem[]
+
+  @@unique([examId, version])
+  @@map("answer_key_versions")
+}
+
+model AnswerKeyItem {
+  id                    String   @id @default(uuid())
+  answerKeyVersionId    String
+  questionId            String
+  acceptedAnswers       String[]
+
+  version  AnswerKeyVersion @relation(fields: [answerKeyVersionId], references: [id], onDelete: Cascade)
+  question Question         @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([answerKeyVersionId, questionId])
+  @@map("answer_key_items")
+}
